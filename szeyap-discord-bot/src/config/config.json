@@ -1,0 +1,36 @@
+{
+  "invite_link": "https://discord.com/api/oauth2/authorize?client_id=824052492119310379&permissions=2150942784&scope=bot%20applications.commands",
+  "guildId": "758544905822797864",
+  "feedbackChannelId": "1586122387550773258",
+  "links": {
+    "website": "https://taishanese.ca/",
+    "youtube": "https://www.youtube.com/@HoisanSauce",
+    "linktree": "https://linktr.ee/hoisansauce",
+    "github": "https://github.com/schan27/szeyap"
+  },
+  "sl_color": [
+    161,
+    202,
+    255
+  ],
+  "gc_color": [
+    101,
+    202,
+    255
+  ],
+  "codeRomanMap": {
+    "HSR": "Hoisan Sauce",
+    "SL": "Stephen Li",
+    "GC": "Gene Chin",
+    "DJ": "Deng Jun",
+    "JW": "Jade Wu"
+  },
+  "romanExamples": {
+    "HSR": "heu55",
+    "SL": "həu55",
+    "GC": "hēo",
+    "DJ": "heu-",
+    "JW": "heu2"
+  },
+  "defaultRomanType": "HSR"
+}

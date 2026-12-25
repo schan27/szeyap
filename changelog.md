@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [Unreleased]
+
+### Added
+
+* Added the Discord bot (`szeyap-discord-bot`), which gets its dictionary and penyim data from the API.
+* Added a `with-discord` Docker Compose profile that runs the bot and its MySQL database.
+
 ## [0.5.19] -2026-07-19
 
 ### Changed
