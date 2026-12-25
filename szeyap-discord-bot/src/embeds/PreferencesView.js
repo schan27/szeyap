@@ -43,7 +43,7 @@ function render(romanType, saved = false) {
 
 // Shows the preferences menu. `send` posts the message and `onSave` runs after each change.
 async function openPreferences({ user, send, onSave }) {
-  const current = await StateManager.getFavRomanType(user.id);
+  const current = StateManager.getFavRomanType(user.id);
   const sentMsg = await send({ ...render(current), ephemeral: true, fetchReply: true });
 
   collectButtons(
@@ -58,7 +58,7 @@ async function openPreferences({ user, send, onSave }) {
       }
       const romanType = i.values[0];
       try {
-        await StateManager.setFavRomanType(user.id, romanType);
+        StateManager.setFavRomanType(user.id, romanType);
       } catch (err) {
         console.error(err);
         await i.reply({

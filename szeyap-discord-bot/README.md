@@ -1,6 +1,6 @@
 # Szeyap Discord Bot
 
-A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). MySQL only stores each server's prefix and daily growth, and each user's saved romanization.
+A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). A SQLite database file stores each server's prefix and daily growth, and each user's saved romanization.
 
 | Command | What it does |
 | --- | --- |
@@ -33,17 +33,38 @@ In the [Discord developer portal](https://discord.com/developers/applications), 
 Starting the bot also registers its slash commands: on every server if `DEV_STAGE=production`, otherwise only on the test server set as `guildId` in `src/config/config.json`.
 
 ### Running with Docker
-From the top level of the repository, start the API, database and bot:
+From the top level of the repository, start the API and bot:
 ```
 docker compose --env-file szeyap-discord-bot/src/.env --profile with-discord up --build
 ```
-Add `-f docker-compose.dev.yml` after `docker compose` to restart the bot when a file in `src` changes. The database is created from `database/schema.sql` the first time it starts.
+Add `-f docker-compose.dev.yml` after `docker compose` to restart the bot when a file in `src` changes. The database is kept in the `szeyap-discord-data` volume.
 
 ### Running without Docker
-1. Prerequisites: Node.js 18.11 or newer, a MySQL database, and `szeyap-api` running (see the [main README](../README.md))
-2. Create the tables: `mysql -u <DB_USER> -p <DB_NAME> < database/schema.sql`
-3. `npm ci`
-4. `npm start`, or `npm run dev` to restart when a file changes
+1. Prerequisites: Node.js 18.11 or newer, and `szeyap-api` running (see the [main README](../README.md))
+2. `npm ci`
+3. `npm start`, or `npm run dev` to restart when a file changes
+
+## Deploying to Railway
+The bot runs as its own service next to the API and web client, and keeps its database file on a volume. `railway.json` has the build and restart settings.
+
+1. **Discord:** use a different Discord application for development than for production. Two running copies with the same token both reply to every text command. Turn on both intents (see [Setup](#setup)) for the production one.
+2. **Bot:** add an empty service, then connect this repository to it with these settings before the first deploy:
+   - Root directory: `/szeyap-discord-bot`
+   - Config file: `/szeyap-discord-bot/railway.json`
+   - Branch: `main`
+   - No public domain
+3. **Volume:** attach a volume to the bot, mounted at `/data`, and turn on backups. Without it, every deploy erases the database.
+4. **Variables:** set these on the bot. The last one lets it write to the volume, which Railway mounts as root:
+   ```
+   TOKEN=<production bot token>
+   DEV_STAGE=production
+   SZEYAP_API_URL=https://szeyap-backend-production.up.railway.app
+   RAILWAY_RUN_UID=0
+   ```
+5. Deploy. The logs should show `Successfully registered commands globally.`
+6. In Discord, try `/search`, `/preferences`, `/feedback` and `/growth`. Then redeploy and check that your preference was kept. To undo a bad deploy, roll back from the service's deployments page.
+
+Keep the bot at one replica, because a second one would reply twice. The bot is offline for a moment during each deploy. After the first deploy, it only redeploys when files in `szeyap-discord-bot` change.
 
 ## Server growth
 `/growth` reads from the `ServerGrowth` table, which has each server's joins, leaves and member count for each day (UTC). It doesn't store who joined or left. Joins and leaves while the bot is off aren't counted, but the member count is corrected when it starts again.

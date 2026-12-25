@@ -57,7 +57,7 @@ module.exports = async function runSearch(interaction, dictTypes) {
 
   await interaction.deferReply();
 
-  const romanType = await StateManager.getFavRomanType(interaction.user.id);
+  const romanType = StateManager.getFavRomanType(interaction.user.id);
   const view = new SearchView({ phrase, romanType, dictTypes });
   let query;
   try {

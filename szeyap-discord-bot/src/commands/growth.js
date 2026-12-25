@@ -13,7 +13,7 @@ module.exports = {
   async execute(interaction) {
     if (!(await requireAdmin(interaction))) return;
 
-    const rows = await StateManager.getGrowth(interaction.guildId);
+    const rows = StateManager.getGrowth(interaction.guildId);
     if (!rows.length) {
       await interaction.reply({ content: "Nothing has been recorded yet!", ephemeral: true });
       return;
