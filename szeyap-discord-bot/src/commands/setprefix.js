@@ -1,4 +1,5 @@
 const { SlashCommandBuilder } = require("@discordjs/builders");
+const requireAdmin = require("../utils/requireAdmin");
 const StateManager = require("../utils/StateManager");
 
 module.exports = {
@@ -12,22 +13,12 @@ module.exports = {
         .setRequired(true);
     }),
   async execute(interaction) {
-    if (!interaction.guildId) {
-      await interaction.reply({ content: "Sorry, this command is only available in a server!" });
-      return;
-    }
+    if (!(await requireAdmin(interaction))) return;
+
     const newPrefix = interaction.options.getString("prefix");
     if (!newPrefix) {
       await interaction.reply({
         content: "Please provide a prefix. Use `/help` for details.",
-        ephemeral: true,
-      });
-      return;
-    }
-
-    if (!interaction.memberPermissions.has("ADMINISTRATOR")) {
-      await interaction.reply({
-        content: "Sorry, you must be an admin to use this command!",
         ephemeral: true,
       });
       return;

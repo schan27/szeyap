@@ -1,6 +1,6 @@
 # Szeyap Discord Bot
 
-A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). MySQL only stores each server's prefix and each user's saved romanization.
+A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). MySQL only stores each server's prefix and daily growth, and each user's saved romanization.
 
 | Command | What it does |
 | --- | --- |
@@ -10,6 +10,7 @@ A Discord bot for searching the Taishanese dictionaries. All dictionary and peny
 | `/preferences` | Saves the romanization system you want to see |
 | `/feedback` | Sends a message to the bot's feedback channel |
 | `/website`, `/youtube`, `/linktree`, `/github` | Posts one of our links |
+| `/growth` | Shows how many members joined and left the server (admins only) |
 | `/setprefix` | Changes the server's prefix for text commands (admins only) |
 | `/help` | Shows the help pages |
 
@@ -25,6 +26,10 @@ Add a file to `src/commands`. It is registered and listed in `/help` automatical
 1. `cd szeyap-discord-bot`
 2. `cp src/.env.example src/.env` and fill it in. The comments in the file explain each value.
 
+In the [Discord developer portal](https://discord.com/developers/applications), turn on **Server Members Intent** and **Message Content Intent** under **Bot**. The bot can't log in without the first one.
+
+In the [Discord developer portal](https://discord.com/developers/applications), turn on **Server Members Intent** and **Message Content Intent** under **Bot**. The bot can't log in without the first one, or read text commands without the second.
+
 Starting the bot also registers its slash commands: on every server if `DEV_STAGE=production`, otherwise only on the test server set as `guildId` in `src/config/config.json`.
 
 ### Running with Docker
@@ -39,6 +44,9 @@ Add `-f docker-compose.dev.yml` after `docker compose` to restart the bot when a
 2. Create the tables: `mysql -u <DB_USER> -p <DB_NAME> < database/schema.sql`
 3. `npm ci`
 4. `npm start`, or `npm run dev` to restart when a file changes
+
+## Server growth
+`/growth` reads from the `ServerGrowth` table, which has each server's joins, leaves and member count for each day (UTC). It doesn't store who joined or left. Joins and leaves while the bot is off aren't counted, but the member count is corrected when it starts again.
 
 ## Tests
 `npm test` runs against a mock API, so it needs no token, database or network access.

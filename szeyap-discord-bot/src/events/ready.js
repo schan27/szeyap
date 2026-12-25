@@ -1,5 +1,6 @@
 const { REST } = require("@discordjs/rest");
 const { Routes } = require("discord-api-types/v9");
+const setupDatabase = require("../../database/setup");
 const config = require("../config/config.json");
 const StateManager = require("../utils/StateManager");
 
@@ -30,6 +31,7 @@ module.exports = {
           console.log("Successfully registered commands locally.");
         }
 
+        await setupDatabase(StateManager.connection);
         require("./addListeners");
         for (const guild of client.guilds.cache.values()) {
           const [rows] = await StateManager.connection.query(
@@ -44,6 +46,8 @@ module.exports = {
             ]);
           }
           StateManager.guildPrefixCache.set(guild.id, rows[0]?.cmdPrefix ?? "+");
+          // catches up on members who joined or left while the bot was off
+          await StateManager.recordGrowth(guild);
         }
         console.log(StateManager.guildPrefixCache);
       } catch (error) {

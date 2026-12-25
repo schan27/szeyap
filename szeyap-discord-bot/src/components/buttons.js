@@ -22,6 +22,13 @@ module.exports = {
         .setLabel(type)
         .setStyle(type === selected ? "PRIMARY" : "SECONDARY")
     ),
+  growthPeriods: (selected) =>
+    [7, 30, 90].map((days) =>
+      new MessageButton()
+        .setCustomId(String(days))
+        .setLabel(`${days} days`)
+        .setStyle(days === selected ? "PRIMARY" : "SECONDARY")
+    ),
   favRomanDropdown: (selected) =>
     new MessageSelectMenu()
       .setCustomId("favRoman")

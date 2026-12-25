@@ -11,8 +11,14 @@ if (!process.env.TOKEN) {
 }
 
 const client = new Client({
-  intents: [Intents.FLAGS.GUILDS, Intents.FLAGS.GUILD_MESSAGES, Intents.FLAGS.DIRECT_MESSAGES],
-  partials: ["CHANNEL"], // needed to receive DMs
+  intents: [
+    Intents.FLAGS.GUILDS,
+    Intents.FLAGS.GUILD_MEMBERS,
+    Intents.FLAGS.GUILD_MESSAGES,
+    Intents.FLAGS.DIRECT_MESSAGES,
+  ],
+  // needed to receive DMs, and to see members leave who joined before the bot started
+  partials: ["CHANNEL", "GUILD_MEMBER"],
 });
 
 const commands = [];

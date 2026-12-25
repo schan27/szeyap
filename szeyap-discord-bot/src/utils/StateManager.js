@@ -38,6 +38,29 @@ class StateManager extends EventEmitter {
     );
     this.userFavRomanCache.set(userId, favRomanType);
   }
+
+  // Adds to today's joins and leaves for a server, and updates its member count
+  async recordGrowth(guild, { joins = 0, leaves = 0 } = {}) {
+    try {
+      await this.connection.query(
+        `INSERT INTO ServerGrowth VALUES(?, UTC_DATE(), ?, ?, ?)
+        ON DUPLICATE KEY UPDATE joins = joins + ?, leaves = leaves + ?, memberCount = ?`,
+        [guild.id, joins, leaves, guild.memberCount, joins, leaves, guild.memberCount]
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // Resolves to every day that something changed in a server, oldest first
+  async getGrowth(guildId) {
+    const [rows] = await this.connection.query(
+      `SELECT DATE_FORMAT(day, '%Y-%m-%d') AS day, joins, leaves, memberCount
+      FROM ServerGrowth WHERE guildId = ? ORDER BY day`,
+      [guildId]
+    );
+    return rows;
+  }
 }
 
 module.exports = new StateManager();

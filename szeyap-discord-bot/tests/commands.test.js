@@ -3,6 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const StateManager = require("../src/utils/StateManager");
+const joinEvent = require("../src/events/guildMemberAdd");
+const leaveEvent = require("../src/events/guildMemberRemove");
 const messageEvent = require("../src/events/message");
 const { mockApi, fakeInteraction, slEntry, HEU55 } = require("./helpers");
 
@@ -238,4 +240,45 @@ test("text commands pass on their text", async () => {
   assert.match((await say("+search"))[0].content, /provide a phrase/);
   assert.match((await say(`+search ${"x".repeat(101)}`))[0].content, /under 100/);
   assert.match((await say("+setprefix !", { guildId: null }))[0].content, /in a server/);
+});
+
+test("members joining and leaving are counted without saving who they are", async (t) => {
+  const queries = mockDatabase(t);
+  const member = { user: { id: "99" }, guild: { id: "7", memberCount: 12 } };
+  await joinEvent.execute(member);
+  await leaveEvent.execute(member);
+  assert.deepEqual(
+    queries.map(([, values]) => values),
+    [
+      ["7", 1, 0, 12, 1, 0, 12],
+      ["7", 0, 1, 12, 0, 1, 12],
+    ]
+  );
+  breakDatabase();
+  await joinEvent.execute(member); // doesn't throw
+});
+
+test("admin commands refuse everyone else", async (t) => {
+  const queries = mockDatabase(t);
+  const memberPermissions = { has: () => false };
+  for (const name of ["growth", "setprefix"]) {
+    const options = { prefix: "!" };
+    assert.match(last(await run(name, options, { memberPermissions })).content, /must be an admin/);
+    assert.match(last(await run(name, options, { guildId: null })).content, /in a server/);
+  }
+  assert.equal(queries.length, 0);
+});
+
+test("/growth is hidden and its buttons change the period without another query", async (t) => {
+  const day = new Date().toISOString().slice(0, 10);
+  const queries = mockDatabase(t, [{ day, joins: 3, leaves: 1, memberCount: 12 }]);
+  const interaction = await run("growth");
+  assert.equal(last(interaction).ephemeral, true);
+  assert.match(last(interaction).embeds[0].description, /12.*30 days/);
+  const pressed = await interaction.sent.press("7");
+  assert.match(last(pressed).embeds[0].description, /7 days/);
+  assert.equal(queries.length, 1);
+
+  mockDatabase(t);
+  assert.match(last(await run("growth")).content, /Nothing has been recorded/);
 });

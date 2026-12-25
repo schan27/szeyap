@@ -9,9 +9,6 @@ const {
 const collectButtons = require("../utils/collectButtons");
 const StateManager = require("../utils/StateManager");
 
-// Discord only lets the bot edit a hidden message for 15 minutes
-const LIFETIME_MS = 14 * 60 * 1000;
-
 const SAVED_COLOR = [87, 201, 128];
 
 // Lists every system with an example, and points at the selected one
@@ -73,7 +70,7 @@ async function openPreferences({ user, send, onSave }) {
       await i.update(render(romanType, true));
       await onSave?.(romanType);
     },
-    LIFETIME_MS
+    { hidden: true }
   );
 }
 

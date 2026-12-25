@@ -10,6 +10,7 @@ module.exports = {
         guild.ownerId,
       ]);
       StateManager.emit("guildJoin", guild.id, "+");
+      await StateManager.recordGrowth(guild);
     } catch (err) {
       console.log(err);
     }
