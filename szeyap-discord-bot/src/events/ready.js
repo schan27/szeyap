@@ -8,7 +8,7 @@ module.exports = {
   once: true,
   execute(client, commands) {
     console.log("Sze Yap bot is online");
-    console.log(commands);
+    console.log("Commands:", commands.map(({ name }) => name).join(", "));
 
     const CLIENT_ID = client.user.id;
 
@@ -50,7 +50,5 @@ module.exports = {
         if (error) console.error(error);
       }
     })();
-
-    // adding permissions
   },
 };

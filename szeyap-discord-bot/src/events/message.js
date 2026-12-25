@@ -1,29 +1,24 @@
-const { escapeRegExp } = require("../utils/misc");
+const runCommand = require("../utils/runCommand");
 const StateManager = require("../utils/StateManager");
-const { commandTypes } = require("../utils/textToSlash");
+const { textToSlash } = require("../utils/textToSlash");
+
+const DEFAULT_PREFIX = "+"; // used in DMs, which don't have their own prefix
 
 module.exports = {
   name: "messageCreate",
-  execute(message) {
-    const prefix = StateManager.guildPrefixCache.get(message.guildId);
-    if (!message.content.startsWith(prefix) || message.author.bot) {
-      return;
-    }
-    const commands = StateManager.commands;
-    for (const command of commands.entries()) {
-      let textCommand = escapeRegExp(message.content);
-      textCommand = textCommand.match(new RegExp(`${escapeRegExp(prefix)}[a-zA-Z1-9\\-]+\\b`));
-      if (textCommand === null) return;
-      if (prefix + command[0] === textCommand[0]) {
-        const argString = message.content.replace(
-          new RegExp(`${escapeRegExp(prefix)}[a-zA-Z1-9\\-]+\\b`),
-          ""
-        );
-        const args = command[1].parse(argString);
-        command[1]
-          .execute({ type: commandTypes.TEXT, args: args, message: message })
-          .catch(console.error);
-      }
-    }
+  async execute(message) {
+    if (message.author.bot) return;
+
+    const prefix = StateManager.guildPrefixCache.get(message.guildId) ?? DEFAULT_PREFIX;
+    if (!message.content.startsWith(prefix)) return;
+
+    // "+search cat" -> name "search", text "cat"
+    const input = message.content.slice(prefix.length);
+    const name = input.match(/^[a-z0-9-]+/i)?.[0];
+    const command = StateManager.commands.get(name?.toLowerCase());
+    if (!command) return;
+
+    const text = input.slice(name.length).trim();
+    await runCommand(command, textToSlash(message, command.parse(text)));
   },
 };

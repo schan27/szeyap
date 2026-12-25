@@ -4,11 +4,22 @@ A Discord bot for searching the Taishanese dictionaries. All dictionary and peny
 
 | Command | What it does |
 | --- | --- |
-| `/search` | Searches Stephen Li's and Gene Chin's dictionaries by English, Chinese or penyim |
-| `/penyim` | Converts penyim between the five romanization systems |
-| `/change-romanization` | Saves the romanization system you want to see first |
+| `/search` | Searches Stephen Li's dictionary, then Gene Chin's, by English, Chinese or penyim |
+| `/sl`, `/gc` | Searches only Stephen Li's or Gene Chin's dictionary |
+| `/convert` | Converts penyim between the five romanization systems |
+| `/preferences` | Saves the romanization system you want to see |
+| `/feedback` | Sends a message to the bot's feedback channel |
+| `/website`, `/youtube`, `/linktree`, `/github` | Posts one of our links |
 | `/setprefix` | Changes the server's prefix for text commands (admins only) |
 | `/help` | Shows the help pages |
+
+Every command also works as a text command, such as `+search cat`. The feedback channel and links are set in `src/config/config.json`.
+
+### Adding a command
+Add a file to `src/commands`. It is registered and listed in `/help` automatically. It exports:
+- `data`: the name, description and options
+- `execute(interaction)`: runs the command. Text commands are made to look like slash commands first, so it only needs to be written once.
+- `parse(text)`: turns the text after `+command` into options, e.g. `{ phrase: text }`
 
 ## Setup
 1. `cd szeyap-discord-bot`

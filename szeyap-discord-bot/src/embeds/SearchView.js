@@ -35,23 +35,31 @@ function entryName({ chinese, taishanese }, romanType) {
   return names.join(" or\n") || "(no characters listed)";
 }
 
-// Everything needed to draw the reply to /search. Buttons change this state, then render() again.
+// Everything needed to draw the reply to a search. Buttons change this state, then render() again.
 class SearchView {
-  constructor({ phrase, romanType, askForDefault }) {
+  // dictTypes: the dictionaries this search can show, e.g. ["SL", "GC"]
+  constructor({ phrase, romanType, dictTypes }) {
     this.phrase = phrase;
     this.romanType = romanType;
-    this.askForDefault = askForDefault;
-    this.feedbackGiven = false;
-    this.dictType = "SL";
+    this.dictTypes = dictTypes;
+    this.dictType = dictTypes[0];
     this.dictionaries = {}; // SL/GC -> { results, page }
     this.highlighted = 0;
   }
 
+  // undefined when only one dictionary is being searched
   get otherDictType() {
-    return this.dictType === "SL" ? "GC" : "SL";
+    return this.dictTypes.find((dictType) => dictType !== this.dictType);
   }
 
-  hasResults(dictType) {
+  // False if there is no other dictionary or it is already known to have no results
+  get canSwitch() {
+    const other = this.otherDictType;
+    if (!other) return false;
+    return !this.hasSearched(other) || this.dictionaries[other].results.length > 0;
+  }
+
+  hasSearched(dictType) {
     return dictType in this.dictionaries;
   }
 
@@ -66,7 +74,6 @@ class SearchView {
 
   setRomanType(romanType) {
     this.romanType = romanType;
-    this.highlighted = 0;
   }
 
   get pageCount() {
@@ -101,11 +108,12 @@ class SearchView {
       return new MessageEmbed({ title: "Not Found!", description: "sorry i looked everywhere" });
     }
     const { results, page } = this.dictionaries[this.dictType];
+    const dictName = config.codeRomanMap[this.dictType];
     const capped = results.length >= RESULT_LIMIT ? ` (first ${RESULT_LIMIT} results)` : "";
     return new MessageEmbed()
       .setTitle(`Words Matching "${escapeMarkdown(this.phrase)}"`)
       .setColor(this.dictType === "SL" ? config.sl_color : config.gc_color)
-      .setFooter(`Page ${page + 1} of ${this.pageCount}${capped}`)
+      .setFooter(`${dictName}'s dictionary • Page ${page + 1} of ${this.pageCount}${capped}`)
       .addFields(
         this.pageResults.map((entry, index) => {
           const selected = index === this.highlighted;
@@ -124,16 +132,15 @@ class SearchView {
 
   _components() {
     const rows = [
+      this.pageCount ? [buttons.prev, buttons.next, buttons.up, buttons.down] : [],
       [
-        ...(this.pageCount ? [buttons.prev, buttons.next, buttons.up, buttons.down] : []),
-        buttons.mic,
+        ...(this.canSwitch ? [buttons.switchDictionary(this.otherDictType)] : []),
+        ...(this.pageCount ? [buttons.preferences] : []),
       ],
-      [buttons.switchDictionary(this.dictType)],
-      [buttons.relevanceDropdown(this.feedbackGiven)],
-      buttons.romanizations(this.romanType),
-      ...(this.askForDefault ? [[buttons.favRomanDropdown]] : []),
     ];
-    return rows.map((row) => new MessageActionRow().addComponents(row));
+    return rows
+      .filter((row) => row.length)
+      .map((row) => new MessageActionRow().addComponents(row));
   }
 }
 

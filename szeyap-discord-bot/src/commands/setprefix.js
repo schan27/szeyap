@@ -1,6 +1,5 @@
 const { SlashCommandBuilder } = require("@discordjs/builders");
 const StateManager = require("../utils/StateManager");
-const { textToSlash, commandTypes } = require("../utils/textToSlash");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -11,38 +10,30 @@ module.exports = {
         .setName("prefix")
         .setDescription("The new prefix for text commands")
         .setRequired(true);
-    })
-    .setDefaultPermission(true),
-  async execute({ type, args, message }) {
-    // redefine interaction if type is textcommand to support reply, etc
-    const interaction = type === commandTypes.TEXT ? textToSlash(message) : message;
-    let newPrefix = "";
-    if (type === commandTypes.TEXT) {
-      if (message.channel.type !== "GUILD_TEXT") {
-        interaction.reply({
-          content: "Sorry, this command is only available in a guild!",
-        });
-        return;
-      }
-      if (args[0]) {
-        newPrefix = args[0];
-      } else {
-        interaction.reply("Please provide valid arguments. Use `/help` for details.");
-        return;
-      }
-    } else {
-      newPrefix = interaction.options.getString("prefix");
+    }),
+  async execute(interaction) {
+    if (!interaction.guildId) {
+      await interaction.reply({ content: "Sorry, this command is only available in a server!" });
+      return;
+    }
+    const newPrefix = interaction.options.getString("prefix");
+    if (!newPrefix) {
+      await interaction.reply({
+        content: "Please provide a prefix. Use `/help` for details.",
+        ephemeral: true,
+      });
+      return;
     }
 
     if (!interaction.memberPermissions.has("ADMINISTRATOR")) {
-      interaction.reply({
+      await interaction.reply({
         content: "Sorry, you must be an admin to use this command!",
         ephemeral: true,
       });
       return;
     }
     if (newPrefix === "/") {
-      interaction.reply("Sorry, please use another prefix!");
+      await interaction.reply({ content: "Sorry, please use another prefix!" });
       return;
     }
     try {
@@ -50,14 +41,12 @@ module.exports = {
         newPrefix,
         interaction.guildId,
       ]);
-      interaction.reply(`Updated guild prefix to ${newPrefix}`);
       StateManager.emit("prefixUpdate", interaction.guildId, newPrefix);
+      await interaction.reply({ content: `Updated guild prefix to ${newPrefix}` });
     } catch (err) {
       console.log(err);
-      interaction.reply(`Failed to update guild prefix to ${newPrefix}`);
+      await interaction.reply({ content: `Failed to update guild prefix to ${newPrefix}` });
     }
   },
-  parse(commandString) {
-    return commandString.trim().split(" ");
-  },
+  parse: (text) => ({ prefix: text.split(/\s+/)[0] }),
 };

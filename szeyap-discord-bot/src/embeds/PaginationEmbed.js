@@ -9,19 +9,6 @@ class PaginationEmbed {
     this.current = 0;
   }
 
-  addPages(embed) {
-    if (Array.isArray(embed)) {
-      this.embedList.forEach((page) => {
-        this.embedList.push(page);
-      });
-      this.length += embed.length;
-    } else {
-      this.embedList.push(embed);
-      this.length += 1;
-    }
-    return this;
-  }
-
   nextPage() {
     if (this.current + 1 < this.length) {
       this.current += 1;

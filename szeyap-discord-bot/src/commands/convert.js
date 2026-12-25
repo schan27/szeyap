@@ -3,9 +3,10 @@ const { MessageActionRow, MessageEmbed } = require("discord.js");
 
 const api = require("../api/szeyapApi");
 const buttons = require("../components/buttons");
-const { codeRomanMap, defaultRomanType } = require("../config/config.json");
+const { codeRomanMap } = require("../config/config.json");
+const collectButtons = require("../utils/collectButtons");
 const { escapeMarkdown, spaceSyllables } = require("../utils/format");
-const { textToSlash, commandTypes } = require("../utils/textToSlash");
+const StateManager = require("../utils/StateManager");
 
 const MAX_WORDS = 20;
 const MAX_WORD_LENGTH = 50;
@@ -38,26 +39,24 @@ function render(words, conversions, romanType) {
 
 module.exports = {
   data: new SlashCommandBuilder()
-    .setName("penyim")
+    .setName("convert")
     .setDescription("Converts penyim between romanization systems")
     .addStringOption((option) =>
       option
         .setName("phrase")
         .setDescription("Penyim to convert, optionally starting with HSR, SL, GC, DJ or JW")
         .setRequired(true)
-    )
-    .setDefaultPermission(true),
-  async execute({ type, args, message }) {
-    const interaction = type == commandTypes.TEXT ? textToSlash(message) : message;
-    const input =
-      type == commandTypes.TEXT ? args.join(" ") : interaction.options.getString("phrase");
+    ),
+  async execute(interaction) {
+    const input = interaction.options.getString("phrase") ?? "";
     let words = input.split(/\s+/).filter(Boolean);
 
     // check if they provided a type to convert to
-    let romanType = defaultRomanType;
-    if (words[0]?.toUpperCase() in codeRomanMap) {
-      romanType = words[0].toUpperCase();
+    let romanType = words[0]?.toUpperCase();
+    if (romanType in codeRomanMap) {
       words = words.slice(1);
+    } else {
+      romanType = null;
     }
 
     if (words.length < 1) {
@@ -73,6 +72,7 @@ module.exports = {
     }
 
     await interaction.deferReply();
+    romanType ??= await StateManager.getFavRomanType(interaction.user.id);
 
     let conversions;
     try {
@@ -91,15 +91,7 @@ module.exports = {
     }
 
     const sentMsg = await interaction.editReply(render(words, conversions, romanType));
-    const collector = sentMsg.createMessageComponentCollector({
-      componentType: "BUTTON",
-      time: 1800 * 1000,
-    });
-    collector.on("collect", (i) =>
-      i.update(render(words, conversions, i.customId)).catch(console.error)
-    );
+    collectButtons(sentMsg, (i) => i.update(render(words, conversions, i.customId)));
   },
-  parse(commandString) {
-    return commandString.trim().split(" ");
-  },
+  parse: (text) => ({ phrase: text }),
 };

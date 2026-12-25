@@ -2,14 +2,17 @@ const fs = require("fs");
 const path = require("path");
 const { Intents, Client } = require("discord.js");
 const StateManager = require("./utils/StateManager");
-const dotenv = require("dotenv").config({ path: __dirname + "/.env" });
+// Docker passes these settings in itself, so there is no .env file there
+require("dotenv").config({ path: __dirname + "/.env" });
 
-if (dotenv.error) {
-  console.log(dotenv);
+if (!process.env.TOKEN) {
+  console.error("TOKEN is missing. Copy src/.env.example to src/.env and fill it in.");
+  process.exit(1);
 }
 
-client = new Client({
+const client = new Client({
   intents: [Intents.FLAGS.GUILDS, Intents.FLAGS.GUILD_MESSAGES, Intents.FLAGS.DIRECT_MESSAGES],
+  partials: ["CHANNEL"], // needed to receive DMs
 });
 
 const commands = [];

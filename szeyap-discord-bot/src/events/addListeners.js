@@ -14,16 +14,3 @@ StateManager.on("guildLeave", (guildId) => {
   StateManager.guildPrefixCache.delete(guildId);
   console.log(`Removed ${guildId} from cache`);
 });
-
-StateManager.on("romanizationUpdated", async (userId, favRomanType) => {
-  try {
-    await StateManager.connection.query(
-      "INSERT INTO Users VALUES(?, ?) ON DUPLICATE KEY UPDATE favRomanType = ?",
-      [userId, favRomanType, favRomanType]
-    );
-    StateManager.userFavRomanCache.set(userId, favRomanType);
-    console.log("Updated Cache", StateManager.userFavRomanCache);
-  } catch (err) {
-    console.error(err);
-  }
-});

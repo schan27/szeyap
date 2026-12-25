@@ -1,5 +1,5 @@
 const StateManager = require("../utils/StateManager");
-const { commandTypes } = require("../utils/textToSlash");
+const runCommand = require("../utils/runCommand");
 
 module.exports = {
   name: "interactionCreate",
@@ -17,17 +17,10 @@ module.exports = {
       return;
     }
 
-    try {
-      await command.execute({ type: commandTypes.SLASH, message: interaction, args: [] });
-    } catch (error) {
-      if (error) console.error(error);
-
-      const content = "An error occurred while executing that command.";
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply({ content }).catch(console.error);
-      } else {
-        await interaction.reply({ content, ephemeral: true }).catch(console.error);
-      }
+    // DM channels aren't loaded until they're needed, and buttons can't be listened to without one
+    if (!interaction.channel) {
+      await interaction.client.channels.fetch(interaction.channelId).catch(console.error);
     }
+    await runCommand(command, interaction);
   },
 };

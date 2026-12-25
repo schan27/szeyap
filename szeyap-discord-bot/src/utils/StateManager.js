@@ -2,6 +2,7 @@ const { EventEmitter } = require("events");
 const { Collection } = require("discord.js");
 
 const connection = require("../../database/db");
+const { defaultRomanType } = require("../config/config.json");
 
 class StateManager extends EventEmitter {
   constructor(options) {
@@ -12,8 +13,8 @@ class StateManager extends EventEmitter {
     this.userFavRomanCache = new Map();
   }
 
-  // Resolves to the user's saved romanization, null if they haven't picked one yet, or undefined
-  // if the database can't be reached, so that searching still works without it.
+  // Resolves to the user's saved romanization, or the default if they haven't picked one or the
+  // database can't be reached, so that searching still works without it.
   async getFavRomanType(userId) {
     if (!this.userFavRomanCache.has(userId)) {
       try {
@@ -21,16 +22,21 @@ class StateManager extends EventEmitter {
           "SELECT favRomanType FROM Users WHERE userId = ?",
           [userId]
         );
-        if (!rows.length) {
-          await this.connection.query("INSERT IGNORE INTO Users VALUES(?, NULL)", [userId]);
-        }
-        this.userFavRomanCache.set(userId, rows[0]?.favRomanType ?? null);
+        this.userFavRomanCache.set(userId, rows[0]?.favRomanType ?? defaultRomanType);
       } catch (err) {
         console.error(err);
-        return undefined;
+        return defaultRomanType;
       }
     }
     return this.userFavRomanCache.get(userId);
+  }
+
+  async setFavRomanType(userId, favRomanType) {
+    await this.connection.query(
+      "INSERT INTO Users VALUES(?, ?) ON DUPLICATE KEY UPDATE favRomanType = ?",
+      [userId, favRomanType, favRomanType]
+    );
+    this.userFavRomanCache.set(userId, favRomanType);
   }
 }
 

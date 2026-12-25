@@ -28,38 +28,44 @@ const slEntry = (english, word, penyim) => ({
   taishanese: [word],
 });
 
-// A slash command interaction that records what the bot sends and lets tests press buttons
-function fakeInteraction(options = {}) {
-  const calls = [];
-  const interaction = {
-    calls,
-    user: { id: "42" },
-    guildId: "7",
-    memberPermissions: { has: () => true },
-    options: { getString: (name) => options[name] },
-    reply: async (msg) => void calls.push(["reply", msg]),
-    deferReply: async () => void calls.push(["deferReply"]),
-    editReply: async (msg) => {
-      calls.push(["editReply", msg]);
-      return {
-        createMessageComponentCollector: ({ filter }) => ({
-          on: (event, handler) => {
-            interaction.press = async (customId, values) => {
-              const pressed = [];
-              const record = (name) => async (sent) => void pressed.push([name, sent]);
-              const i = { customId, values, user: { id: "42" } };
-              for (const name of ["update", "deferUpdate", "editReply", "followUp"]) {
-                i[name] = record(name);
-              }
-              if (!filter || filter(i)) await handler(i);
-              return pressed;
-            };
-          },
-        }),
-      };
-    },
-  };
+const RECORDED = ["reply", "update", "deferReply", "deferUpdate", "editReply", "followUp"];
+
+// Records what the bot sends in `calls`. Each message that was sent has a press() that uses one
+// of its buttons or menus, and resolves to the interaction that Discord would send for it.
+function recorder(fields) {
+  const interaction = { calls: [], ...fields };
+  for (const name of RECORDED) {
+    interaction[name] = async (msg) => {
+      interaction.calls.push([name, msg]);
+      return (interaction.sent = sentMessage());
+    };
+  }
   return interaction;
 }
+
+function sentMessage() {
+  const handlers = {};
+  const message = {
+    edits: [],
+    edit: async (msg) => void message.edits.push(msg),
+    createMessageComponentCollector: () => ({ on: (event, fn) => (handlers[event] = fn) }),
+    expire: () => handlers.end(),
+    press: async (customId, { values, userId = "42" } = {}) => {
+      const i = recorder({ customId, values, user: { id: userId } });
+      await handlers.collect(i);
+      return i;
+    },
+  };
+  return message;
+}
+
+const fakeInteraction = (options = {}, fields = {}) =>
+  recorder({
+    user: { id: "42", tag: "tester#0001" },
+    guildId: "7",
+    memberPermissions: { has: () => true },
+    options: { getString: (name) => options[name] ?? null },
+    ...fields,
+  });
 
 module.exports = { mockApi, fakeInteraction, slEntry, HEU55, HEU22 };
