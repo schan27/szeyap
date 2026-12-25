@@ -72,7 +72,7 @@ module.exports = {
     }
 
     await interaction.deferReply();
-    romanType ??= await StateManager.getFavRomanType(interaction.user.id);
+    romanType ??= StateManager.getFavRomanType(interaction.user.id);
 
     let conversions;
     try {

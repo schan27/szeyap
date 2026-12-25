@@ -1,7 +1,3 @@
-const fs = require("fs");
-const path = require("path");
-const { Intents, Client } = require("discord.js");
-const StateManager = require("./utils/StateManager");
 // Docker passes these settings in itself, so there is no .env file there
 require("dotenv").config({ path: __dirname + "/.env" });
 
@@ -9,6 +5,11 @@ if (!process.env.TOKEN) {
   console.error("TOKEN is missing. Copy src/.env.example to src/.env and fill it in.");
   process.exit(1);
 }
+
+const fs = require("fs");
+const path = require("path");
+const { Intents, Client } = require("discord.js");
+const StateManager = require("./utils/StateManager");
 
 const client = new Client({
   intents: [
@@ -50,5 +51,14 @@ for (const file of eventFiles) {
   }
 }
 
+// Logs out when the host stops the bot, so that two copies don't reply during a deploy
+function shutDown() {
+  console.log("Shutting down");
+  client.destroy();
+  StateManager.db.close();
+  process.exit(0);
+}
+process.once("SIGTERM", shutDown);
+process.once("SIGINT", shutDown);
+
 client.login(process.env.TOKEN);
-module.exports = client;
