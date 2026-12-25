@@ -28,10 +28,7 @@ module.exports = {
       return;
     }
     try {
-      await StateManager.connection.query("UPDATE Guilds SET cmdPrefix = ? WHERE guildId = ?", [
-        newPrefix,
-        interaction.guildId,
-      ]);
+      StateManager.setPrefix(interaction.guildId, newPrefix);
       StateManager.emit("prefixUpdate", interaction.guildId, newPrefix);
       await interaction.reply({ content: `Updated guild prefix to ${newPrefix}` });
     } catch (err) {

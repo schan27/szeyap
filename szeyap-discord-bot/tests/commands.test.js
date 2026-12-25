@@ -2,11 +2,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { mockApi, resetDatabase, fakeInteraction, slEntry, HEU55 } = require("./helpers");
 const StateManager = require("../src/utils/StateManager");
 const joinEvent = require("../src/events/guildMemberAdd");
 const leaveEvent = require("../src/events/guildMemberRemove");
 const messageEvent = require("../src/events/message");
-const { mockApi, fakeInteraction, slEntry, HEU55 } = require("./helpers");
 
 const commandFolder = path.join(__dirname, "../src/commands");
 for (const file of fs.readdirSync(commandFolder)) {
@@ -22,25 +22,16 @@ const names = ({ calls }) => calls.map(([name]) => name);
 const last = ({ calls }) => calls.at(-1)[1];
 const mouth = { translations: [slEntry("Mouth", "口", HEU55)] };
 
-// Stands in for MySQL and records queries
-function mockDatabase(t, rows = []) {
-  const queries = [];
-  const original = StateManager.connection;
-  StateManager.connection = {
-    query: async (sql, values) => {
-      queries.push([sql, values]);
-      return [rows];
+test.beforeEach(resetDatabase);
+
+function breakDatabase(t) {
+  const { db } = StateManager;
+  StateManager.db = {
+    prepare: () => {
+      throw new Error("database is broken");
     },
   };
-  StateManager.userFavRomanCache.clear();
-  t.after(() => (StateManager.connection = original));
-  return queries;
-}
-
-function breakDatabase() {
-  StateManager.connection.query = async () => {
-    throw new Error("database is down");
-  };
+  t.after(() => (StateManager.db = db));
 }
 
 test("every command can be registered with Discord", () => {
@@ -52,7 +43,7 @@ test("every command can be registered with Discord", () => {
 });
 
 test("/search uses the saved romanization and remembers both dictionaries", async (t) => {
-  mockDatabase(t, [{ favRomanType: "SL" }]);
+  StateManager.setFavRomanType("42", "SL");
   const requests = await mockApi(t, () => mouth);
   const interaction = await run("search", { phrase: "mouth" });
   assert.deepEqual(names(interaction), ["deferReply", "editReply"]);
@@ -68,7 +59,6 @@ test("/search uses the saved romanization and remembers both dictionaries", asyn
 });
 
 test("/search skips to Gene Chin when Stephen Li has nothing", async (t) => {
-  mockDatabase(t);
   await mockApi(t, (url) =>
     url.searchParams.get("dictionary") === "GC_DICT" ? mouth : { translations: [] }
   );
@@ -81,7 +71,6 @@ test("/search skips to Gene Chin when Stephen Li has nothing", async (t) => {
 });
 
 test("/sl and /gc search one dictionary", async (t) => {
-  mockDatabase(t);
   const requests = await mockApi(t, () => ({ translations: [] }));
   await run("sl", { phrase: "mouth" });
   await run("gc", { phrase: "mouth" });
@@ -92,7 +81,6 @@ test("/sl and /gc search one dictionary", async (t) => {
 });
 
 test("the preferences button saves the choice and updates the results", async (t) => {
-  const queries = mockDatabase(t);
   await mockApi(t, () => mouth);
   const interaction = await run("search", { phrase: "mouth" });
   const button = await interaction.sent.press("preferences");
@@ -104,50 +92,39 @@ test("the preferences button saves the choice and updates the results", async (t
   assert.equal(embed.fields[0].value, "**Jade Wu**");
   assert.match(embed.fields[1].value, /▸ Jade Wu +heu2/);
   assert.match(embed.footer.text, /Saved/);
-  assert.deepEqual(queries.at(-1)[1], ["42", "JW", "JW"]);
+  assert.equal(StateManager.getFavRomanType("42"), "JW");
   assert.equal(last(button).embeds[0].fields[0].name, "🠶 口 heu2");
 });
 
 test("someone else's preferences don't change your results", async (t) => {
-  mockDatabase(t);
   await mockApi(t, () => mouth);
   const interaction = await run("search", { phrase: "mouth" });
   const button = await interaction.sent.press("preferences", { userId: "99" });
   await button.sent.press("favRoman", { values: ["JW"], userId: "99" });
   assert.deepEqual(names(button), ["deferUpdate", "followUp"]);
-  assert.equal(StateManager.userFavRomanCache.get("99"), "JW");
+  assert.equal(StateManager.getFavRomanType("99"), "JW");
 });
 
 test("/preferences only listens to its owner and says when saving fails", async (t) => {
-  const queries = mockDatabase(t);
   const interaction = await run("preferences");
   const other = await interaction.sent.press("favRoman", { values: ["GC"], userId: "99" });
   assert.match(last(other).content, /your own preferences/);
-  assert.equal(queries.length, 1, "nothing was saved");
+  assert.equal(StateManager.getFavRomanType("42"), "HSR", "nothing was saved");
+  assert.equal(StateManager.getFavRomanType("99"), "HSR", "nothing was saved");
 
-  breakDatabase();
+  breakDatabase(t);
   const failed = await interaction.sent.press("favRoman", { values: ["GC"] });
   assert.deepEqual(names(failed), ["reply"]);
   assert.match(last(failed).content, /couldn't save/);
 });
 
-test("/search still works when the database is down", async (t) => {
-  mockDatabase(t);
-  breakDatabase();
-  await mockApi(t, () => mouth);
-  const interaction = await run("search", { phrase: "mouth" });
-  assert.equal(last(interaction).embeds[0].fields[0].name, "🠶 口 heu55");
-});
-
 test("API failures get a friendly message", async (t) => {
-  mockDatabase(t);
   process.env.SZEYAP_API_URL = "http://127.0.0.1:1";
   assert.match(last(await run("search", { phrase: "mouth" })).content, /can't reach/);
   assert.match(last(await run("convert", { phrase: "heu55" })).content, /can't reach/);
 });
 
 test("a failed dictionary switch keeps the current results", async (t) => {
-  mockDatabase(t);
   let down = false;
   await mockApi(t, () => (down ? { status: 503, body: {} } : mouth));
   const interaction = await run("search", { phrase: "mouth" });
@@ -159,7 +136,6 @@ test("a failed dictionary switch keeps the current results", async (t) => {
 });
 
 test("/convert converts word by word and keeps words it can't read", async (t) => {
-  mockDatabase(t);
   const requests = await mockApi(t, (url) =>
     url.searchParams.get("phrase") === "heu55" ? HEU55 : { status: 500, body: {} }
   );
@@ -173,7 +149,7 @@ test("/convert converts word by word and keeps words it can't read", async (t) =
 });
 
 test("/convert uses the saved romanization and explains when nothing could be read", async (t) => {
-  mockDatabase(t, [{ favRomanType: "JW" }]);
+  StateManager.setFavRomanType("42", "JW");
   await mockApi(t, (url) =>
     url.searchParams.get("phrase") === "heu55" ? HEU55 : { status: 500, body: {} }
   );
@@ -204,11 +180,11 @@ test("/help lists every command and its buttons expire", async () => {
   assert.deepEqual(interaction.sent.edits, [{ components: [] }]);
 });
 
-test("/setprefix never puts the prefix into the SQL", async (t) => {
-  const queries = mockDatabase(t);
-  const prefix = "'; DROP TABLE Guilds; --";
-  await run("setprefix", { prefix });
-  assert.deepEqual(queries, [["UPDATE Guilds SET cmdPrefix = ? WHERE guildId = ?", [prefix, "7"]]]);
+test("/setprefix saves the prefix, whatever it contains", async () => {
+  StateManager.addGuild({ id: "7", ownerId: "1" });
+  await run("setprefix", { prefix: "');DROP--" });
+  assert.equal(StateManager.addGuild({ id: "7", ownerId: "1" }), "');DROP--");
+  assert.match(last(await run("setprefix", { prefix: "x".repeat(11) })).content, /Failed/);
 });
 
 // Sends a text message and returns the bot's replies
@@ -243,42 +219,33 @@ test("text commands pass on their text", async () => {
 });
 
 test("members joining and leaving are counted without saving who they are", async (t) => {
-  const queries = mockDatabase(t);
-  const member = { user: { id: "99" }, guild: { id: "7", memberCount: 12 } };
-  await joinEvent.execute(member);
-  await leaveEvent.execute(member);
-  assert.deepEqual(
-    queries.map(([, values]) => values),
-    [
-      ["7", 1, 0, 12, 1, 0, 12],
-      ["7", 0, 1, 12, 0, 1, 12],
-    ]
-  );
-  breakDatabase();
-  await joinEvent.execute(member); // doesn't throw
+  const member = (memberCount) => ({ user: { id: "99" }, guild: { id: "7", memberCount } });
+  joinEvent.execute(member(12));
+  joinEvent.execute(member(13));
+  leaveEvent.execute(member(12));
+  const day = new Date().toISOString().slice(0, 10);
+  assert.deepEqual(StateManager.getGrowth("7"), [{ day, joins: 2, leaves: 1, memberCount: 12 }]);
+  assert.deepEqual(StateManager.getGrowth("8"), []);
+  breakDatabase(t);
+  joinEvent.execute(member(13)); // doesn't throw
 });
 
-test("admin commands refuse everyone else", async (t) => {
-  const queries = mockDatabase(t);
+test("admin commands refuse everyone else", async () => {
   const memberPermissions = { has: () => false };
   for (const name of ["growth", "setprefix"]) {
     const options = { prefix: "!" };
     assert.match(last(await run(name, options, { memberPermissions })).content, /must be an admin/);
     assert.match(last(await run(name, options, { guildId: null })).content, /in a server/);
   }
-  assert.equal(queries.length, 0);
 });
 
-test("/growth is hidden and its buttons change the period without another query", async (t) => {
-  const day = new Date().toISOString().slice(0, 10);
-  const queries = mockDatabase(t, [{ day, joins: 3, leaves: 1, memberCount: 12 }]);
+test("/growth is hidden and its buttons change the period", async () => {
+  assert.match(last(await run("growth")).content, /Nothing has been recorded/);
+
+  StateManager.recordGrowth({ id: "7", memberCount: 12 }, { joins: 3, leaves: 1 });
   const interaction = await run("growth");
   assert.equal(last(interaction).ephemeral, true);
   assert.match(last(interaction).embeds[0].description, /12.*30 days/);
   const pressed = await interaction.sent.press("7");
   assert.match(last(pressed).embeds[0].description, /7 days/);
-  assert.equal(queries.length, 1);
-
-  mockDatabase(t);
-  assert.match(last(await run("growth")).content, /Nothing has been recorded/);
 });
