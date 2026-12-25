@@ -1,7 +1,8 @@
 const mysql = require("mysql2/promise");
-const result = require("dotenv").config({ path: __dirname + "/../src/.env" });
+require("dotenv").config({ path: __dirname + "/../src/.env" });
 
-module.exports = mysql.createConnection({
+// A pool connects when first used and replaces connections that MySQL has closed
+module.exports = mysql.createPool({
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
   password: process.env.DB_PASS,

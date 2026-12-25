@@ -9,11 +9,12 @@ module.exports = {
     const command = StateManager.commands.get(interaction.commandName);
 
     if (!command) {
-      interaction.reply({
+      await interaction.reply({
         content:
           "Sorry, that is not a valid command. You can find a list of commands by using `/help`",
         ephemeral: true,
       });
+      return;
     }
 
     try {
@@ -21,10 +22,12 @@ module.exports = {
     } catch (error) {
       if (error) console.error(error);
 
-      await interaction.reply({
-        content: "An error occurred while executing that command.",
-        ephemeral: true,
-      });
+      const content = "An error occurred while executing that command.";
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply({ content }).catch(console.error);
+      } else {
+        await interaction.reply({ content, ephemeral: true }).catch(console.error);
+      }
     }
   },
 };

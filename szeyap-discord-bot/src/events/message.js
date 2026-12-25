@@ -20,7 +20,9 @@ module.exports = {
           ""
         );
         const args = command[1].parse(argString);
-        command[1].execute({ type: commandTypes.TEXT, args: args, message: message });
+        command[1]
+          .execute({ type: commandTypes.TEXT, args: args, message: message })
+          .catch(console.error);
       }
     }
   },

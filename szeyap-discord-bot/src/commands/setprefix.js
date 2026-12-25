@@ -7,7 +7,10 @@ module.exports = {
     .setName("setprefix")
     .setDescription("Change the prefix!")
     .addStringOption((option) => {
-      return option.setName("prefix").setDescription("The safasd").setRequired(true);
+      return option
+        .setName("prefix")
+        .setDescription("The new prefix for text commands")
+        .setRequired(true);
     })
     .setDefaultPermission(true),
   async execute({ type, args, message }) {
@@ -43,9 +46,10 @@ module.exports = {
       return;
     }
     try {
-      await StateManager.connection.query(
-        `UPDATE Guilds SET cmdPrefix = '${newPrefix}' WHERE guildId = '${interaction.guildId}'`
-      );
+      await StateManager.connection.query("UPDATE Guilds SET cmdPrefix = ? WHERE guildId = ?", [
+        newPrefix,
+        interaction.guildId,
+      ]);
       interaction.reply(`Updated guild prefix to ${newPrefix}`);
       StateManager.emit("prefixUpdate", interaction.guildId, newPrefix);
     } catch (err) {

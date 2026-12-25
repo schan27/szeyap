@@ -5,9 +5,10 @@ module.exports = {
   async execute(guild) {
     try {
       console.log("Joined the guild: ", guild.name);
-      await StateManager.connection.query(
-        `INSERT INTO Guilds VALUES('${guild.id}', '${guild.ownerId}', '+', '0')`
-      );
+      await StateManager.connection.query("INSERT INTO Guilds VALUES(?, ?, '+', '0')", [
+        guild.id,
+        guild.ownerId,
+      ]);
       StateManager.emit("guildJoin", guild.id, "+");
     } catch (err) {
       console.log(err);

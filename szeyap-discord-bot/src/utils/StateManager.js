@@ -1,39 +1,37 @@
 const { EventEmitter } = require("events");
+const { Collection } = require("discord.js");
 
 const connection = require("../../database/db");
-const gc = require("../search/importDictionary");
-const config = require("../config/config.json");
-const { Collection } = require("discord.js");
-const PenyimSpreadsheet = require("../penyim/PenyimSpreadsheet");
-// const gc = require("../search/importDictionary");
 
 class StateManager extends EventEmitter {
   constructor(options) {
     super(options);
-    this.sl = require(`../assets/${config.useFeedback ? config.sl_feedbackFile : config.sl_file}`);
-    this.gc = null;
+    this.connection = connection;
     this.commands = new Collection();
     this.guildPrefixCache = new Map();
     this.userFavRomanCache = new Map();
-    this.penyimSheet = new PenyimSpreadsheet();
   }
 
-  async initialize() {
-    try {
-      this.connection = await connection;
-      this.gc = await gc;
-      await this.penyimSheet.initialize();
-    } catch (error) {
-      console.log(error);
+  // Resolves to the user's saved romanization, null if they haven't picked one yet, or undefined
+  // if the database can't be reached, so that searching still works without it.
+  async getFavRomanType(userId) {
+    if (!this.userFavRomanCache.has(userId)) {
+      try {
+        const [rows] = await this.connection.query(
+          "SELECT favRomanType FROM Users WHERE userId = ?",
+          [userId]
+        );
+        if (!rows.length) {
+          await this.connection.query("INSERT IGNORE INTO Users VALUES(?, NULL)", [userId]);
+        }
+        this.userFavRomanCache.set(userId, rows[0]?.favRomanType ?? null);
+      } catch (err) {
+        console.error(err);
+        return undefined;
+      }
     }
+    return this.userFavRomanCache.get(userId);
   }
 }
-
-// async function createStateManager() {
-//   const state = new StateManager();
-//   await state.initialize();
-//   console.log(state);
-//   return state;
-// }
 
 module.exports = new StateManager();

@@ -50,14 +50,6 @@ class PaginationEmbed {
     });
     return this;
   }
-
-  update(searchQuery, selDictType) {
-    const paginate = searchQuery.resultToEmbed(selDictType);
-    this.embedList = paginate.embedList;
-    this.current = paginate.current;
-    this.length = paginate.length;
-    return paginate.embedList[this.current];
-  }
 }
 
 module.exports = PaginationEmbed;

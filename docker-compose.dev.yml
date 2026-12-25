@@ -27,3 +27,49 @@ services:
       - "3000:3000"
     profiles:
       - with-web
+  szeyap-discord-bot:
+    container_name: szeyap-discord-bot
+    build:
+      context: ./szeyap-discord-bot
+      dockerfile: Dockerfile
+    volumes:
+      - ./szeyap-discord-bot/src:/usr/src/szeyap-discord-bot/src
+    command: ["npm", "run", "dev"]
+    environment:
+      TOKEN: ${TOKEN:-}
+      DEV_STAGE: ${DEV_STAGE:-}
+      SZEYAP_API_URL: http://szeyap-api:8000
+      DB_HOST: szeyap-discord-db
+      DB_USER: ${DB_USER:-}
+      DB_PASS: ${DB_PASS:-}
+      DB_NAME: ${DB_NAME:-}
+    depends_on:
+      szeyap-api:
+        condition: service_started
+      szeyap-discord-db:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles:
+      - with-discord
+  szeyap-discord-db:
+    container_name: szeyap-discord-db
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_USER: ${DB_USER:-}
+      MYSQL_PASSWORD: ${DB_PASS:-}
+      MYSQL_DATABASE: ${DB_NAME:-}
+    volumes:
+      - szeyap-discord-db:/var/lib/mysql
+      - ./szeyap-discord-bot/database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      # Uses TCP because MySQL only accepts it once schema.sql has been loaded
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u $$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    profiles:
+      - with-discord
+
+volumes:
+  szeyap-discord-db:

@@ -1,109 +1,118 @@
 const { SlashCommandBuilder } = require("@discordjs/builders");
-const buttons = require("../components/buttons");
-const { MessageActionRow } = require("discord.js");
 
-const searchQuery = require("../search/searchQuery");
+const { ApiError } = require("../api/szeyapApi");
+const { codeRomanMap, defaultRomanType } = require("../config/config.json");
+const SearchView = require("../embeds/SearchView");
+const { parseQuery, searchDictionary, MAX_PHRASE_LENGTH } = require("../search/search");
+const StateManager = require("../utils/StateManager");
 const { textToSlash, commandTypes } = require("../utils/textToSlash");
 
-const interactionCollector = require("../embeds/interactionCollector");
-const StateManager = require("../utils/StateManager");
+// Updates the message for one button press or menu choice
+async function handleComponent(i, view, query) {
+  if (i.customId === "switchDict") {
+    const dictType = view.otherDictType;
+    await i.deferUpdate();
+    if (!view.hasResults(dictType)) {
+      try {
+        view.setResults(dictType, await searchDictionary(query, dictType));
+      } catch (err) {
+        if (!(err instanceof ApiError)) throw err;
+        console.error(err);
+        await i.followUp({ content: err.message, ephemeral: true });
+        return;
+      }
+    }
+    view.showDictionary(dictType);
+    await i.editReply(view.render());
+    return;
+  }
+
+  if (i.customId === "favRoman") {
+    const romanType = i.values[0];
+    StateManager.emit("romanizationUpdated", i.user.id, romanType);
+    view.askForDefault = false;
+    await i.update(view.render());
+    await i.followUp({
+      content: `Your default is set to ${codeRomanMap[romanType]}'s romanization.\nYou can change this using the command \`/change-romanization\``,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (i.customId === "feedback") {
+    // TODO: update db with results
+    view.feedbackGiven = true;
+  } else if (i.customId in codeRomanMap) {
+    view.setRomanType(i.customId);
+  } else {
+    view.navigate(i.customId);
+  }
+  await i.update(view.render());
+}
 
 module.exports = {
-  //TODO: change description!
   data: new SlashCommandBuilder()
     .setName("search")
-    .setDescription("Searches dictionary for word")
+    .setDescription("Searches the dictionary for a word")
     .addStringOption((option) =>
-      option.setName("phrase").setDescription("dasfsa").setRequired(true)
+      option
+        .setName("phrase")
+        .setDescription("English, Chinese or penyim (ex. heu55)")
+        .setRequired(true)
     )
     .setDefaultPermission(true),
   async execute({ type, args, message }) {
     const interaction = type == commandTypes.TEXT ? textToSlash(message) : message;
-    const phrase = type == commandTypes.TEXT ? args[0] : interaction.options.getString("phrase");
-    if (!phrase || !phrase.trim()) {
-      interaction.reply({ content: "Please provide a phrase or word to search!", ephemeral: true });
+    const phrase = (
+      type == commandTypes.TEXT ? args[0] : interaction.options.getString("phrase")
+    )?.trim();
+    if (!phrase) {
+      await interaction.reply({
+        content: "Please provide a phrase or word to search!",
+        ephemeral: true,
+      });
       return;
     }
-    if (!StateManager.userFavRomanCache.has(String(interaction.user.id))) {
-      await StateManager.connection
-        .query(`SELECT favRomanType FROM Users WHERE userId = '${interaction.user.id}'`)
-        .then(async (result) => {
-          if (!Array.isArray(result[0]) || !result[0].length) {
-            console.log("User not found, creating entry in db...");
-            await StateManager.connection.query(
-              `INSERT INTO Users VALUES('${interaction.user.id}', NULL)`
-            );
-            StateManager.userFavRomanCache.set(interaction.user.id, null);
-          } else {
-            StateManager.userFavRomanCache.set(interaction.user.id, result[0][0].favRomanType);
-          }
-        });
-      // connect to db, create new user, and update cache
+    if (phrase.length > MAX_PHRASE_LENGTH) {
+      await interaction.reply({
+        content: `Please keep your search under ${MAX_PHRASE_LENGTH} characters!`,
+        ephemeral: true,
+      });
+      return;
     }
 
-    const userFav = StateManager.userFavRomanCache.get(String(interaction.user.id));
+    await interaction.deferReply();
 
-    const q = new searchQuery(phrase);
-    await q.searchStephenLi(userFav);
+    let query;
+    let results;
+    try {
+      query = await parseQuery(phrase);
+      if (!query) {
+        await interaction.editReply({ content: "Please provide a phrase or word to search!" });
+        return;
+      }
+      results = await searchDictionary(query, "SL");
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      console.error(err);
+      await interaction.editReply({ content: err.message });
+      return;
+    }
 
-    let paginate = q.resultToEmbed("SL");
-    paginate.slFound = q.foundResult;
-
-    const sentMsg = await interaction.reply({
-      embeds: [paginate.render()],
-      components: [
-        new MessageActionRow().addComponents([
-          ...(paginate.slFound ? [buttons.prev, buttons.next, buttons.up, buttons.down] : []),
-          buttons.mic,
-        ]),
-        new MessageActionRow().addComponents([buttons.switchDictionary(paginate.selDictType)]),
-        new MessageActionRow().addComponents([buttons.relevanceDropdown]),
-        new MessageActionRow().addComponents([
-          // TODO: add the user fav type
-          buttons.hsr(q.userFavType),
-          buttons.sl(q.userFavType),
-          buttons.gc(q.userFavType),
-          buttons.dj(q.userFavType),
-          buttons.jw(q.userFavType),
-        ]),
-        ...(userFav === null
-          ? [new MessageActionRow().addComponents([buttons.favRomanDropdown])]
-          : []),
-      ],
-      fetchReply: true,
+    const favRomanType = await StateManager.getFavRomanType(interaction.user.id);
+    const view = new SearchView({
+      phrase,
+      romanType: favRomanType ?? defaultRomanType,
+      askForDefault: favRomanType === null,
     });
+    view.setResults("SL", results);
 
-    interactionCollector.navigationButton({
-      buttonIds: ["next", "prev", "up", "down"],
-      paginate: paginate,
-      sentMsg: sentMsg,
+    const sentMsg = await interaction.editReply(view.render());
+    const collector = sentMsg.createMessageComponentCollector({
+      filter: (i) => i.customId !== "mic",
+      time: 1800 * 1000,
     });
-
-    interactionCollector.selectRelevance({
-      menuId: ["feedback"],
-      sentMsg: sentMsg,
-      paginate: paginate,
-      searchQuery: q,
-    });
-
-    interactionCollector.switchDict({
-      buttonIds: ["switchDict"],
-      sentMsg: sentMsg,
-      paginate: paginate,
-      searchQuery: q,
-    });
-
-    interactionCollector.defaultRomanization({
-      menuId: ["favRoman"],
-      sentMsg: sentMsg,
-    });
-
-    interactionCollector.switchPenyim({
-      buttonIds: ["HSR", "SL", "GC", "DJ", "JW"],
-      sentMsg: sentMsg,
-      paginate: paginate,
-      searchQuery: q,
-    });
+    collector.on("collect", (i) => handleComponent(i, view, query).catch(console.error));
   },
   parse(commandString) {
     return [commandString.trim()];

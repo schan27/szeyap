@@ -16,9 +16,14 @@ StateManager.on("guildLeave", (guildId) => {
 });
 
 StateManager.on("romanizationUpdated", async (userId, favRomanType) => {
-  await StateManager.connection.query(
-    `INSERT INTO Users VALUES('${userId}', '${favRomanType}') ON DUPLICATE KEY UPDATE favRomanType = '${favRomanType}'`
-  );
-  StateManager.userFavRomanCache.set(userId, favRomanType);
-  console.log("Updated Cache", StateManager.userFavRomanCache);
+  try {
+    await StateManager.connection.query(
+      "INSERT INTO Users VALUES(?, ?) ON DUPLICATE KEY UPDATE favRomanType = ?",
+      [userId, favRomanType, favRomanType]
+    );
+    StateManager.userFavRomanCache.set(userId, favRomanType);
+    console.log("Updated Cache", StateManager.userFavRomanCache);
+  } catch (err) {
+    console.error(err);
+  }
 });
