@@ -1,0 +1,42 @@
+class PaginationEmbed {
+  embedList;
+  length;
+  current;
+
+  constructor(embedList = []) {
+    this.embedList = embedList;
+    this.length = embedList.length;
+    this.current = 0;
+  }
+
+  nextPage() {
+    if (this.current + 1 < this.length) {
+      this.current += 1;
+    } else {
+      this.current = 0;
+    }
+    return this.embedList[this.current];
+  }
+
+  prevPage() {
+    if (this.current > 0) {
+      this.current -= 1;
+    } else {
+      this.current = this.length - 1;
+    }
+    return this.embedList[this.current];
+  }
+
+  render(startIdx = 0) {
+    return this.embedList[startIdx];
+  }
+
+  addFooters() {
+    this.embedList.forEach((page, index) => {
+      page.setFooter(`Page ${index + 1} of ${this.length}`);
+    });
+    return this;
+  }
+}
+
+module.exports = PaginationEmbed;

@@ -31,6 +31,12 @@ You may not want to run everything, ie if you are developing the discord bot you
 docker compose --profile with-web-client up
 ```
 
+#### Running the Discord bot
+The bot searches through `szeyap-api` and keeps server prefixes and saved romanizations in MySQL. See the [bot README](szeyap-discord-bot/README.md) for setup, then run it with the API and database using the `with-discord` profile:
+```
+docker compose --env-file szeyap-discord-bot/src/.env --profile with-discord up --build
+```
+
 ---
 
 Shield: [![CC BY-NC-SA 4.0][cc-by-nc-sa-shield]][cc-by-nc-sa]
