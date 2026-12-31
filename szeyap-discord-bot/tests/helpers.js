@@ -1,4 +1,7 @@
+process.env.DB_PATH = ":memory:"; // has to be set before the database is opened
+
 const http = require("node:http");
+const StateManager = require("../src/utils/StateManager");
 
 // Starts a mock szeyap-api. respond(url) returns { status, body } or a body to send with a 200.
 async function mockApi(t, respond) {
@@ -27,6 +30,13 @@ const slEntry = (english, word, penyim) => ({
   chinese: { simplified: [word], traditional: null, penyim: [penyim] },
   taishanese: [word],
 });
+
+// Empties the database before a test
+function resetDatabase() {
+  for (const table of ["Guilds", "Users", "ServerGrowth"]) {
+    StateManager.db.prepare(`DELETE FROM ${table}`).run();
+  }
+}
 
 const RECORDED = ["reply", "update", "deferReply", "deferUpdate", "editReply", "followUp"];
 
@@ -68,4 +78,4 @@ const fakeInteraction = (options = {}, fields = {}) =>
     ...fields,
   });
 
-module.exports = { mockApi, fakeInteraction, slEntry, HEU55, HEU22 };
+module.exports = { mockApi, resetDatabase, fakeInteraction, slEntry, HEU55, HEU22 };

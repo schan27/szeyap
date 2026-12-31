@@ -1,10 +1,10 @@
-const mysql = require("mysql2/promise");
-require("dotenv").config({ path: __dirname + "/../src/.env" });
+const fs = require("fs");
+const path = require("path");
+const Database = require("better-sqlite3");
 
-// A pool connects when first used and replaces connections that MySQL has closed
-module.exports = mysql.createPool({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASS,
-  database: process.env.DB_NAME,
-});
+// The whole database is one file, which is created the first time the bot runs
+const db = new Database(process.env.DB_PATH || path.join(__dirname, "bot.db"));
+db.pragma("journal_mode = WAL"); // keeps the file safe if the bot stops in the middle of a write
+db.exec(fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"));
+
+module.exports = db;
