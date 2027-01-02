@@ -6,7 +6,7 @@ const { slEntry, HEU55 } = require("./helpers");
 function viewOf(results, options) {
   const view = new SearchView({
     phrase: "test",
-    romanType: "HSR",
+    preferences: { romanType: "HSR", hideBrackets: false },
     dictTypes: ["SL", "GC"],
     ...options,
   });
@@ -54,10 +54,17 @@ test("switching romanization separates syllables and escapes markdown", () => {
   const penyim = { HSR: "miu55vong22", GC: "mīuvõng", DJ: "miu-vong*" };
   const view = viewOf([slEntry("Elvis", "猫王", penyim)]);
   assert.equal(fields(view)[0].name, "🠶 猫王 miu55 vong22");
-  view.setRomanType("DJ");
+  view.setPreferences({ romanType: "DJ" });
   assert.equal(fields(view)[0].name, "🠶 猫王 miu- vong\\*");
-  view.setRomanType("GC");
+  view.setPreferences({ romanType: "GC" });
   assert.equal(fields(view)[0].name, "🠶 猫王 mīuvõng");
+});
+
+test("brackets can be removed", () => {
+  const view = viewOf([slEntry("You", "你", { HSR: "n(e)i33" })]);
+  assert.equal(fields(view)[0].name, "🠶 你 n(e)i33");
+  view.setPreferences({ romanType: "HSR", hideBrackets: true });
+  assert.equal(fields(view)[0].name, "🠶 你 nei33");
 });
 
 test("pages and selection wrap around", () => {

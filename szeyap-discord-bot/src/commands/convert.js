@@ -3,36 +3,63 @@ const { MessageActionRow, MessageEmbed } = require("discord.js");
 
 const api = require("../api/szeyapApi");
 const buttons = require("../components/buttons");
-const { codeRomanMap } = require("../config/config.json");
+const { codeRomanMap, romanLabels } = require("../config/config.json");
+const { convertWords, countWords, isChinese, splitPhrase } = require("../convert/convert");
 const collectButtons = require("../utils/collectButtons");
-const { escapeMarkdown, spaceSyllables } = require("../utils/format");
+const { escapeMarkdown, formatRomanization, truncate } = require("../utils/format");
 const StateManager = require("../utils/StateManager");
 
 const MAX_WORDS = 20;
 const MAX_WORD_LENGTH = 50;
 
-// Converts each word on its own because the API joins syllables without spaces. Words the API
-// can't read come back as null.
-function convertWords(words) {
-  return Promise.all(
-    words.map((word) =>
-      api.romanize(word).catch((err) => {
-        if (err.kind === "rejected") return null;
-        throw err;
-      })
-    )
-  );
+const systemChoices = Object.entries(romanLabels).map(([type, label]) => [
+  `${label} (${codeRomanMap[type]})`,
+  type,
+]);
+
+// Finds the system that a name like "GPS" stands for. The old names GC and JW still work.
+function findRomanType(name = "") {
+  const upper = name.toUpperCase();
+  return Object.keys(romanLabels).find((type) => type === upper || romanLabels[type] === upper);
 }
 
-function render(words, conversions, romanType) {
-  const description = words
-    .map((word, i) => {
-      const converted = conversions[i]?.[romanType];
-      return escapeMarkdown(converted ? spaceSyllables(converted, romanType) : word);
-    })
+// Reads the systems at the start of "gps heu55" or "wps to gps heu2"
+function readSystems(input) {
+  const [first, to, second] = input.split(/\s+/);
+  const firstType = findRomanType(first);
+  const secondType = to?.toLowerCase() === "to" ? findRomanType(second) : undefined;
+  const skip = (count) => input.split(/\s+/).slice(count).join(" ");
+  if (firstType && secondType) return { from: firstType, to: secondType, phrase: skip(3) };
+  if (firstType) return { to: firstType, phrase: skip(1) };
+  return { phrase: input };
+}
+
+function render(items, preferences) {
+  const { romanType } = preferences;
+  const write = (penyim) => formatRomanization(penyim[romanType], preferences);
+
+  const converted = items
+    .map(({ text, readings }) => (readings.length ? write(readings[0]) : escapeMarkdown(text)))
     .join(" ");
+  const chinese = items.some(({ text }) => isChinese(text));
+  const original = escapeMarkdown(items.map(({ text }) => text).join(" "));
+  const embed = new MessageEmbed({
+    title: `Convert to ${romanLabels[romanType]}`,
+    description: chinese ? `${original}\n${converted}` : converted,
+  });
+
+  const seen = new Map(items.map((item) => [item.text, item])); // lists repeated words once
+  const others = [...seen.values()]
+    .filter(({ readings }) => readings.length > 1)
+    .map(({ text, readings }) => `${text}: ${readings.slice(1).map(write).join(", ")}`);
+  if (others.length) embed.addField("Other readings", truncate(others.join("\n"), 1024));
+
+  const unknown = [...seen.values()].filter(({ readings }) => !readings.length);
+  if (unknown.length) {
+    embed.setFooter(`Couldn't convert: ${unknown.map(({ text }) => text).join(", ")}`);
+  }
   return {
-    embeds: [new MessageEmbed({ title: `Convert to ${romanType}`, description })],
+    embeds: [embed],
     components: [new MessageActionRow().addComponents(buttons.romanizations(romanType))],
   };
 }
@@ -40,58 +67,67 @@ function render(words, conversions, romanType) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("convert")
-    .setDescription("Converts penyim between romanization systems")
+    .setDescription("Converts Chinese characters or penyim to any romanization system")
     .addStringOption((option) =>
       option
         .setName("phrase")
-        .setDescription("Penyim to convert, optionally starting with HSR, SL, GC, DJ or JW")
+        .setDescription("Chinese or penyim to convert (ex. 你好 or heu55)")
         .setRequired(true)
+    )
+    .addStringOption((option) =>
+      option
+        .setName("to")
+        .setDescription("The system to convert to. Uses your preference if left out")
+        .addChoices(systemChoices)
+    )
+    .addStringOption((option) =>
+      option
+        .setName("from")
+        .setDescription("The system your penyim is written in. Detected if left out")
+        .addChoices(systemChoices)
     ),
   async execute(interaction) {
-    const input = interaction.options.getString("phrase") ?? "";
-    let words = input.split(/\s+/).filter(Boolean);
-
-    // check if they provided a type to convert to
-    let romanType = words[0]?.toUpperCase();
-    if (romanType in codeRomanMap) {
-      words = words.slice(1);
-    } else {
-      romanType = null;
-    }
+    const typed = readSystems((interaction.options.getString("phrase") ?? "").trim());
+    const toType = interaction.options.getString("to") ?? typed.to;
+    const fromType = interaction.options.getString("from") ?? typed.from;
+    const words = splitPhrase(typed.phrase);
 
     if (words.length < 1) {
       await interaction.reply({ content: "Please provide a phrase to convert!", ephemeral: true });
       return;
     }
-    if (words.length > MAX_WORDS || words.some((word) => word.length > MAX_WORD_LENGTH)) {
+    if (countWords(words) > MAX_WORDS || words.some((word) => word.length > MAX_WORD_LENGTH)) {
       await interaction.reply({
-        content: `Please convert at most ${MAX_WORDS} syllables at a time, with spaces between them!`,
+        content: `Please convert at most ${MAX_WORDS} characters or syllables at a time, with spaces between syllables!`,
         ephemeral: true,
       });
       return;
     }
 
     await interaction.deferReply();
-    romanType ??= StateManager.getFavRomanType(interaction.user.id);
+    const preferences = StateManager.getPreferences(interaction.user.id);
+    if (toType) preferences.romanType = toType;
 
-    let conversions;
+    let items;
     try {
-      conversions = await convertWords(words);
+      items = await convertWords(words, fromType);
     } catch (err) {
       if (!(err instanceof api.ApiError)) throw err;
       console.error(err);
       await interaction.editReply({ content: err.message });
       return;
     }
-    if (conversions.every((conversion) => conversion === null)) {
+    if (items.every(({ readings }) => !readings.length)) {
       await interaction.editReply({
-        content: "Sorry, I couldn't read that as penyim. Try something like `heu55`!",
+        content: "Sorry, I couldn't find penyim for that. Try something like `你好` or `heu55`!",
       });
       return;
     }
 
-    const sentMsg = await interaction.editReply(render(words, conversions, romanType));
-    collectButtons(sentMsg, (i) => i.update(render(words, conversions, i.customId)));
+    const sentMsg = await interaction.editReply(render(items, preferences));
+    collectButtons(sentMsg, (i) =>
+      i.update(render(items, { ...preferences, romanType: i.customId }))
+    );
   },
   parse: (text) => ({ phrase: text }),
 };

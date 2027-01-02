@@ -25,6 +25,13 @@
     "DJ": "Deng Jun",
     "JW": "Jade Wu"
   },
+  "romanLabels": {
+    "HSR": "HSR",
+    "SL": "SL",
+    "GC": "GPS",
+    "DJ": "DJ",
+    "JW": "WPS"
+  },
   "romanExamples": {
     "HSR": "heu55",
     "SL": "həu55",

@@ -14,4 +14,15 @@ function spaceSyllables(romanization, type) {
   return romanization.replace(/([0-9]+|[-‘’*`〉]+)(?=\p{L})/gu, "$1 ");
 }
 
-module.exports = { escapeMarkdown, truncate, spaceSyllables };
+// Some syllables have an optional letter in brackets, e.g. n(e)i33
+function removeBrackets(romanization) {
+  return romanization.replace(/[()]/g, "");
+}
+
+// Makes a romanization from the API ready to show in a message
+function formatRomanization(romanization, { romanType, hideBrackets }) {
+  const spaced = spaceSyllables(romanization, romanType);
+  return escapeMarkdown(hideBrackets ? removeBrackets(spaced) : spaced);
+}
+
+module.exports = { escapeMarkdown, truncate, formatRomanization };

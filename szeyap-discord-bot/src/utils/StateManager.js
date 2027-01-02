@@ -29,19 +29,26 @@ class StateManager extends EventEmitter {
     this.db.prepare("UPDATE Guilds SET cmdPrefix = ? WHERE guildId = ?").run(prefix, guildId);
   }
 
-  // Returns the user's saved romanization, or the default if they haven't picked one
-  getFavRomanType(userId) {
-    const row = this.db.prepare("SELECT favRomanType FROM Users WHERE userId = ?").get(userId);
-    return row?.favRomanType ?? defaultRomanType;
+  // Returns how the user wants penyim to be shown, or the defaults if they haven't chosen
+  getPreferences(userId) {
+    const row = this.db
+      .prepare("SELECT favRomanType, hideBrackets FROM Users WHERE userId = ?")
+      .get(userId);
+    return {
+      romanType: row?.favRomanType ?? defaultRomanType,
+      hideBrackets: Boolean(row?.hideBrackets),
+    };
   }
 
-  setFavRomanType(userId, favRomanType) {
+  setPreferences(userId, { romanType, hideBrackets }) {
     this.db
       .prepare(
-        `INSERT INTO Users (userId, favRomanType) VALUES (?, ?)
-        ON CONFLICT DO UPDATE SET favRomanType = excluded.favRomanType`
+        `INSERT INTO Users (userId, favRomanType, hideBrackets) VALUES (?, ?, ?)
+        ON CONFLICT DO UPDATE SET
+          favRomanType = excluded.favRomanType,
+          hideBrackets = excluded.hideBrackets`
       )
-      .run(userId, favRomanType);
+      .run(userId, romanType, hideBrackets ? 1 : 0);
   }
 
   // Adds to today's joins and leaves for a server, and updates its member count

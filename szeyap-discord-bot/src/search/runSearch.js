@@ -28,10 +28,10 @@ async function changePreferences(i, view, ownerId) {
   await openPreferences({
     user: i.user,
     send: (msg) => i.followUp(msg),
-    onSave: async (romanType) => {
+    onSave: async (preferences) => {
       // someone else's preferences shouldn't change this user's results
       if (i.user.id !== ownerId) return;
-      view.setRomanType(romanType);
+      view.setPreferences(preferences);
       await i.editReply(view.render());
     },
   });
@@ -57,8 +57,8 @@ module.exports = async function runSearch(interaction, dictTypes) {
 
   await interaction.deferReply();
 
-  const romanType = StateManager.getFavRomanType(interaction.user.id);
-  const view = new SearchView({ phrase, romanType, dictTypes });
+  const preferences = StateManager.getPreferences(interaction.user.id);
+  const view = new SearchView({ phrase, preferences, dictTypes });
   let query;
   try {
     query = await parseQuery(phrase);

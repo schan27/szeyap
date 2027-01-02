@@ -71,7 +71,7 @@ function DisplayPreferences({ className, settings, onSettingsChange }) {
             {[
               { id: "wps", label: "WPS (Inspirlang)" },
               { id: "sl", label: "SL (Stephen Li)" },
-              { id: "gc", label: "GC (Gene Chin)" },
+              { id: "gc", label: "GPS (Gene Chin)" },
               { id: "hsr", label: "HSR (Hoisan Sauce)" },
               { id: "dj", label: "DJ (Deng Jun)" },
             ].map(({ id, label }) => {
@@ -103,6 +103,18 @@ function DisplayPreferences({ className, settings, onSettingsChange }) {
                 </div>
               );
             })}
+            <div className="flex items-center space-x-2 border-t pt-3">
+              <Switch
+                id="hide_brackets"
+                checked={settings.hideBrackets}
+                onCheckedChange={(checked) =>
+                  onSettingsChange({ ...settings, hideBrackets: checked })
+                }
+              />
+              <Label htmlFor="hide_brackets" className="cursor-pointer">
+                Display penyim without brackets
+              </Label>
+            </div>
           </AnimatedTabsContent>
 
           <AnimatedTabsContent

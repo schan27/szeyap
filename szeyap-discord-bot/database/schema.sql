@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS Guilds
 CREATE TABLE IF NOT EXISTS Users
 (
   userId TEXT NOT NULL PRIMARY KEY,
-  favRomanType TEXT NOT NULL
+  favRomanType TEXT NOT NULL,
+  hideBrackets INTEGER NOT NULL DEFAULT 0 -- 1 shows n(e)i33 as nei33
 );
 
 -- One row per server for each day (UTC) that something changed

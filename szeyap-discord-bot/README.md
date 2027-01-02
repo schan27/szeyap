@@ -1,13 +1,13 @@
 # Szeyap Discord Bot
 
-A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). A SQLite database file stores each server's prefix and daily growth, and each user's saved romanization.
+A Discord bot for searching the Taishanese dictionaries. All dictionary and penyim data comes from [`szeyap-api`](../szeyap-api). A SQLite database file stores each server's prefix and daily growth, and each user's saved preferences.
 
 | Command | What it does |
 | --- | --- |
 | `/search` | Searches Stephen Li's dictionary, then Gene Chin's, by English, Chinese or penyim |
 | `/sl`, `/gc` | Searches only Stephen Li's or Gene Chin's dictionary |
-| `/convert` | Converts penyim between the five romanization systems |
-| `/preferences` | Saves the romanization system you want to see |
+| `/convert` | Converts Chinese characters or penyim to any of the five romanization systems, e.g. `你好`, `gps heu55` or `wps to gps heu32` |
+| `/preferences` | Saves the romanization system you want to see, and whether to display penyim without brackets (`nei33` instead of `n(e)i33`) |
 | `/feedback` | Sends a message to the bot's feedback channel |
 | `/website`, `/youtube`, `/linktree`, `/github` | Posts one of our links |
 | `/growth` | Shows how many members joined and left the server (admins only) |
@@ -15,6 +15,8 @@ A Discord bot for searching the Taishanese dictionaries. All dictionary and peny
 | `/help` | Shows the help pages |
 
 Every command also works as a text command, such as `+search cat`. The feedback channel and links are set in `src/config/config.json`.
+
+Gene Chin's and Jade Wu's romanizations are shown as GPS and WPS, which are set by `romanLabels` in `src/config/config.json`. The API and the database still call them `GC` and `JW`.
 
 ### Adding a command
 Add a file to `src/commands`. It is registered and listed in `/help` automatically. It exports:

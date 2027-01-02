@@ -21,7 +21,7 @@ function compareSystems(selected) {
   return `\`\`\`\n${lines.join("\n")}\n\`\`\``;
 }
 
-function render(romanType, saved = false) {
+function render({ romanType, hideBrackets }, saved = false) {
   const isDefault = romanType === defaultRomanType;
   const embed = new MessageEmbed()
     .setTitle("⚙️ Your Preferences")
@@ -32,18 +32,25 @@ function render(romanType, saved = false) {
         name: "Romanization system",
         value: `**${codeRomanMap[romanType]}**${isDefault ? " (default)" : ""}`,
       },
-      { name: "How each one writes 口 (mouth)", value: compareSystems(romanType) }
+      { name: "How each one writes 口 (mouth)", value: compareSystems(romanType) },
+      {
+        name: "Display penyim without brackets",
+        value: hideBrackets ? "**On**, ex. nei33" : "**Off** (default), ex. n(e)i33",
+      }
     )
-    .setFooter(saved ? "✅ Saved" : "Pick a system from the menu below to change it");
+    .setFooter(saved ? "✅ Saved" : "Use the menu and button below to change these");
   return {
     embeds: [embed],
-    components: [new MessageActionRow().addComponents(buttons.favRomanDropdown(romanType))],
+    components: [
+      new MessageActionRow().addComponents(buttons.favRomanDropdown(romanType)),
+      new MessageActionRow().addComponents(buttons.brackets(hideBrackets)),
+    ],
   };
 }
 
 // Shows the preferences menu. `send` posts the message and `onSave` runs after each change.
 async function openPreferences({ user, send, onSave }) {
-  const current = StateManager.getFavRomanType(user.id);
+  const current = StateManager.getPreferences(user.id);
   const sentMsg = await send({ ...render(current), ephemeral: true, fetchReply: true });
 
   collectButtons(
@@ -56,9 +63,13 @@ async function openPreferences({ user, send, onSave }) {
         });
         return;
       }
-      const romanType = i.values[0];
+      let preferences;
       try {
-        StateManager.setFavRomanType(user.id, romanType);
+        // Read again because they may have been changed from another message
+        preferences = StateManager.getPreferences(user.id);
+        if (i.customId === "brackets") preferences.hideBrackets = !preferences.hideBrackets;
+        else preferences.romanType = i.values[0];
+        StateManager.setPreferences(user.id, preferences);
       } catch (err) {
         console.error(err);
         await i.reply({
@@ -67,8 +78,8 @@ async function openPreferences({ user, send, onSave }) {
         });
         return;
       }
-      await i.update(render(romanType, true));
-      await onSave?.(romanType);
+      await i.update(render(preferences, true));
+      await onSave?.(preferences);
     },
     { hidden: true }
   );

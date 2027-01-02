@@ -1,5 +1,5 @@
 const { MessageSelectMenu, MessageButton } = require("discord.js");
-const { codeRomanMap, romanExamples } = require("../config/config.json");
+const { codeRomanMap, romanExamples, romanLabels } = require("../config/config.json");
 
 module.exports = {
   switchDictionary: (dictType) =>
@@ -11,6 +11,11 @@ module.exports = {
     .setCustomId("preferences")
     .setLabel("Change preferences")
     .setStyle("SECONDARY"),
+  brackets: (hidden) =>
+    new MessageButton()
+      .setCustomId("brackets")
+      .setLabel(hidden ? "Display with brackets" : "Display without brackets")
+      .setStyle("SECONDARY"),
   prev: new MessageButton().setCustomId("prev").setLabel("Previous").setStyle("DANGER"),
   next: new MessageButton().setCustomId("next").setLabel("Next").setStyle("SUCCESS"),
   up: new MessageButton().setCustomId("up").setLabel("Up").setStyle("PRIMARY"),
@@ -19,7 +24,7 @@ module.exports = {
     Object.keys(codeRomanMap).map((type) =>
       new MessageButton()
         .setCustomId(type)
-        .setLabel(type)
+        .setLabel(romanLabels[type])
         .setStyle(type === selected ? "PRIMARY" : "SECONDARY")
     ),
   growthPeriods: (selected) =>

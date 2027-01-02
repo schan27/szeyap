@@ -48,6 +48,7 @@ export default function SearchSection({
       hsr: true,
       dj: true,
     },
+    hideBrackets: false,
     accent: {
       ing_en: false,
       s_lh: false,
@@ -419,7 +420,7 @@ export default function SearchSection({
                                       const systems = [
                                         { key: "wps", label: "WPS", value: penyim.JW },
                                         { key: "sl", label: "SL", value: penyim.SL },
-                                        { key: "gc", label: "GC", value: penyim.GC },
+                                        { key: "gc", label: "GPS", value: penyim.GC },
                                         { key: "hsr", label: "HSR", value: penyim.HSR },
                                         { key: "dj", label: "DJ", value: penyim.DJ },
                                       ].filter((sys) => isSelected(sys.key) && sys.value);
@@ -435,7 +436,9 @@ export default function SearchSection({
                                                 {sys.label}
                                               </span>
                                               <span className="text-gray-900">
-                                                {sys.value}
+                                                {dictionarySettings.hideBrackets
+                                                  ? sys.value.replace(/[()]/g, "")
+                                                  : sys.value}
                                               </span>
                                             </span>
                                           ))}

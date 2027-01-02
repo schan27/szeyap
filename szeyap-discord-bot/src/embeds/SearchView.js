@@ -2,7 +2,7 @@ const { MessageActionRow, MessageEmbed } = require("discord.js");
 const buttons = require("../components/buttons");
 const config = require("../config/config.json");
 const { RESULT_LIMIT } = require("../search/search");
-const { escapeMarkdown, spaceSyllables, truncate } = require("../utils/format");
+const { escapeMarkdown, formatRomanization, truncate } = require("../utils/format");
 
 const PAGE_SIZE = 5;
 // Keeps five entries within the 6000 characters Discord allows in an embed
@@ -11,7 +11,7 @@ const MAX_DEFINITION_LENGTH = 900;
 const toArray = (value) => (Array.isArray(value) ? value : [value]);
 
 // Pairs up the characters and romanizations of an entry, e.g. "貓 miu55"
-function entryName({ chinese, taishanese }, romanType) {
+function entryName({ chinese, taishanese }, preferences) {
   const taishaneseWords = toArray(taishanese);
   const traditional = chinese.traditional ?? [];
   const simplified = chinese.simplified ?? [];
@@ -26,8 +26,8 @@ function entryName({ chinese, taishanese }, romanType) {
   const names = [];
   for (let i = 0; i < count; i++) {
     const word = traditional[i] || taishaneseWords[i] || simplified[i];
-    const romanization = penyim[i]?.[romanType];
-    const name = [word, romanization && escapeMarkdown(spaceSyllables(romanization, romanType))]
+    const romanization = penyim[i]?.[preferences.romanType];
+    const name = [word, romanization && formatRomanization(romanization, preferences)]
       .filter(Boolean)
       .join(" ");
     if (name) names.push(name);
@@ -38,9 +38,10 @@ function entryName({ chinese, taishanese }, romanType) {
 // Everything needed to draw the reply to a search. Buttons change this state, then render() again.
 class SearchView {
   // dictTypes: the dictionaries this search can show, e.g. ["SL", "GC"]
-  constructor({ phrase, romanType, dictTypes }) {
+  // preferences: { romanType, hideBrackets }
+  constructor({ phrase, preferences, dictTypes }) {
     this.phrase = phrase;
-    this.romanType = romanType;
+    this.preferences = preferences;
     this.dictTypes = dictTypes;
     this.dictType = dictTypes[0];
     this.dictionaries = {}; // SL/GC -> { results, page }
@@ -72,8 +73,8 @@ class SearchView {
     this.highlighted = 0;
   }
 
-  setRomanType(romanType) {
-    this.romanType = romanType;
+  setPreferences(preferences) {
+    this.preferences = preferences;
   }
 
   get pageCount() {
@@ -122,7 +123,7 @@ class SearchView {
             MAX_DEFINITION_LENGTH
           ).replaceAll("```", "'''");
           return {
-            name: truncate((selected ? "🠶 " : "") + entryName(entry, this.romanType), 256),
+            name: truncate((selected ? "🠶 " : "") + entryName(entry, this.preferences), 256),
             value: selected ? `\`\`\`asciidoc\n= ${english} =\`\`\`` : `\`\`\`${english}\`\`\``,
             inline: false,
           };

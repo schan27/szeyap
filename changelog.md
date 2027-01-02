@@ -10,6 +10,16 @@ The format is based on Keep a Changelog.
 
 * Added the Discord bot (`szeyap-discord-bot`), which gets its dictionary and penyim data from the API.
 * Added a `with-discord` Docker Compose profile that runs the bot.
+* Added a preference to display penyim without brackets, such as `nei33` instead of `n(e)i33`, to the website and the bot.
+* The bot's `/convert` accepts Chinese characters, lists other readings, and can be told which system penyim is written in.
+
+### Changed
+
+* Gene Chin's romanization is now labelled GPS instead of GC, and Jade Wu's is labelled WPS instead of JW.
+
+### Fixed
+
+* The bot's `/convert` no longer loses Deng Jun's tone marks or misreads some GPS and WPS spellings.
 
 ## [0.5.19] -2026-07-19
 
