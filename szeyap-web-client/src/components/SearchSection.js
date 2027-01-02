@@ -14,6 +14,50 @@ const API_URL =
   "https://szeyap-backend-production.up.railway.app/api/translation";
 // const API_URL = "http://localhost:8000/api/translation";
 
+const DISPLAY_PREFS_STORAGE_KEY = "szeyap_display_preferences";
+
+const DEFAULT_DISPLAY_PREFERENCES = {
+  script: "traditional",
+  romanization: {
+    wps: true,
+    sl: true,
+    gc: true,
+    hsr: true,
+    dj: true,
+  },
+  accent: {
+    ing_en: false,
+    s_lh: false,
+    i_ei: true,
+  },
+};
+
+const loadDisplayPreferences = () => {
+  try {
+    const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_DISPLAY_PREFERENCES;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return DEFAULT_DISPLAY_PREFERENCES;
+
+    return {
+      script:
+        parsed.script === "traditional" || parsed.script === "simplified"
+          ? parsed.script
+          : DEFAULT_DISPLAY_PREFERENCES.script,
+      romanization:
+        parsed.romanization && typeof parsed.romanization === "object"
+          ? { ...DEFAULT_DISPLAY_PREFERENCES.romanization, ...parsed.romanization }
+          : DEFAULT_DISPLAY_PREFERENCES.romanization,
+      accent:
+        parsed.accent && typeof parsed.accent === "object"
+          ? { ...DEFAULT_DISPLAY_PREFERENCES.accent, ...parsed.accent }
+          : DEFAULT_DISPLAY_PREFERENCES.accent,
+    };
+  } catch {
+    return DEFAULT_DISPLAY_PREFERENCES;
+  }
+};
+
 const formatLanguageTerm = (term) => {
   if (!term) return null;
   if (Array.isArray(term)) {
@@ -40,20 +84,32 @@ export default function SearchSection({
 
   const [dictionarySettings, setDictionarySettings] = useState({
     dictionary: "ALL_DICT",
-    script: "traditional",
-    romanization: {
-      wps: true,
-      sl: true,
-      gc: true,
-      hsr: true,
-      dj: true,
-    },
-    accent: {
-      ing_en: false,
-      s_lh: false,
-      i_ei: true,
-    },
+    ...DEFAULT_DISPLAY_PREFERENCES,
   });
+
+  useEffect(() => {
+    const savedPreferences = loadDisplayPreferences();
+    setDictionarySettings((prev) => ({
+      ...prev,
+      ...savedPreferences,
+    }));
+  }, []);
+
+  const handleDisplayPreferencesChange = (nextSettings) => {
+    setDictionarySettings(nextSettings);
+    try {
+      localStorage.setItem(
+        DISPLAY_PREFS_STORAGE_KEY,
+        JSON.stringify({
+          script: nextSettings.script,
+          romanization: nextSettings.romanization,
+          accent: nextSettings.accent,
+        })
+      );
+    } catch {
+      // Ignore storage errors (e.g., private browsing or quota limits)
+    }
+  };
 
 
   const fetchSearchResults = async (
@@ -330,7 +386,7 @@ export default function SearchSection({
                     </div>
                     <DisplayPreferences
                       settings={dictionarySettings}
-                      onSettingsChange={setDictionarySettings}
+                      onSettingsChange={handleDisplayPreferencesChange}
                     />
                   </div>
 

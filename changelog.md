@@ -11,6 +11,13 @@ The format is based on Keep a Changelog.
 * Added the Discord bot (`szeyap-discord-bot`), which gets its dictionary and penyim data from the API.
 * Added a `with-discord` Docker Compose profile that runs the bot.
 
+## [0.6.0] -2027-01-01
+
+### Changed 
+* Updated logo
+* Display Cantonese, and Taishanese alongside Mandarin text
+* Allow switching between traditional and simplified in display preferences
+
 ## [0.5.19] -2026-07-19
 
 ### Changed
